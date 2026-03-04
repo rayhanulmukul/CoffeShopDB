@@ -1,0 +1,55 @@
+﻿using CoffeShopDB.Models;
+using CoffeShopDB.Patterns;
+using Microsoft.Data.SqlClient;
+
+namespace CoffeShopDB;
+
+class Program
+{
+    static void Main(string[] args)
+    {
+        //ICoffee myCoffee = new Espresso();
+        //Console.WriteLine($"Order: {myCoffee.GetDescription()}");
+        //Console.WriteLine($"Price: ${myCoffee.GetCost()}");
+
+        // Factory Pattern
+        ICoffee myCoffe = CoffeeFactory.CreateCoffee("Latte");
+
+        // Decorator Pattern
+        myCoffe = new MilkDecorator(myCoffe);
+        myCoffe = new SugarDecorator(myCoffe);
+
+        // Strategy Pattern
+        IDiscountStrategy discount = new HappyHourDiscountStrategy();
+        decimal discountedPrice = discount.ApplyDiscount(myCoffe.GetCost());
+
+        // Adapter
+        IInvoice invoice = new InvoiceAdapter(new LegacyInvoice());
+        Console.WriteLine(invoice.GenerateInvoice(discountedPrice, "John Doe"));
+
+        Console.WriteLine($"Order: {myCoffe.GetDescription()}");
+        Console.WriteLine($"Price: ${myCoffe.GetCost()}");
+        Console.WriteLine($"Discounted Price: ${discountedPrice:0.00}");
+
+
+        try
+        {
+            using var connection = SqlDbConnection.instance.CreateConnection();
+            connection.Open();
+
+            // INSERT
+            string insertQuery = "INSERT INTO Orders (CustomerId, OrderDate, TotalAmount) VALUES (@CustomerId, @OrderDate, @TotalAmount)";
+            using var insertCommand = new SqlCommand(insertQuery, connection);
+            insertCommand.Parameters.AddWithValue("@CustomerId", 1);
+            insertCommand.Parameters.AddWithValue("@OrderDate", DateTime.Now);
+            insertCommand.Parameters.AddWithValue("@TotalAmount", discountedPrice);
+
+            int newOrderId = (int)insertCommand.ExecuteScalar();
+            Console.WriteLine($"New Order ID: {newOrderId}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Database operation failed: {ex.Message}");
+        }
+    }
+}
